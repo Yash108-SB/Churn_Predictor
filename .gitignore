@@ -6,6 +6,7 @@ __pycache__/
 
 data/
 state/processed_files.json
+artifacts/
 
 .ipynb_checkpoints/
 .DS_Store

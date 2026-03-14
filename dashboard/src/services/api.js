@@ -1,0 +1,29 @@
+const API_BASE = 'http://localhost:3001/api';
+
+async function fetchJSON(endpoint) {
+  const res = await fetch(`${API_BASE}${endpoint}`);
+  if (!res.ok) throw new Error(`API error: ${res.status}`);
+  return res.json();
+}
+
+export const api = {
+  getKPIs: () => fetchJSON('/kpis'),
+  getChurnByCategory: () => fetchJSON('/churn-by-category'),
+  getChurnByCity: () => fetchJSON('/churn-by-city'),
+  getChurnByPayment: () => fetchJSON('/churn-by-payment'),
+  getChurnByGender: () => fetchJSON('/churn-by-gender'),
+  getChurnByMarital: () => fetchJSON('/churn-by-marital'),
+  getSatisfactionDistribution: () => fetchJSON('/satisfaction-distribution'),
+  getTenureDistribution: () => fetchJSON('/tenure-distribution'),
+  getProbabilityDistribution: () => fetchJSON('/probability-distribution'),
+  getPersonas: () => fetchJSON('/personas'),
+  getLoginDevices: () => fetchJSON('/login-devices'),
+  getAtRiskCustomers: (page = 1, limit = 20) =>
+    fetchJSON(`/at-risk-customers?page=${page}&limit=${limit}`),
+  getCustomers: (page = 1, limit = 20, search = '', churn = '') =>
+    fetchJSON(`/customers?page=${page}&limit=${limit}&search=${search}&churn=${churn}`),
+  getCustomerDetail: (id) => fetchJSON(`/customers/${id}`),
+  getComplaintImpact: () => fetchJSON('/complaint-impact'),
+  getCashbackChurn: () => fetchJSON('/cashback-churn'),
+  getOrderHikeChurn: () => fetchJSON('/order-hike-churn'),
+};
