@@ -1,6 +1,12 @@
 {
-  "processed_files": [
+  "processed_upload_files": [
     "E Commerce Dataset.xlsx",
+    "e_commerce.csv",
+    "sampled_data_no_churn_1.xlsx",
     "sampled_ecommerce_data_1.xlsx"
+  ],
+  "processed_prediction_files": [
+    "e_commerce.csv",
+    "sampled_data_no_churn_1.csv"
   ]
 }

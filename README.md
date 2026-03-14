@@ -1,11 +1,14 @@
-# E-commerce Ingestion Demo (Excel -> CSV + Live Simulation)
+# E-commerce Churn E2E Pipeline (Upload -> ETL -> Prediction -> MongoDB)
 
-This setup covers your requested flow:
+This setup now supports your end-to-end hackathon flow:
 
-1. User uploads `.xlsx` files into a folder.
-2. Watcher checks that folder on a schedule.
-3. Only new Excel files are processed.
-4. Output is generated as new `.csv` with updated records.
+1. User uploads `.xlsx` or `.csv` files into a folder (`data/uploads`).
+2. Watcher checks that folder on a schedule (cron/Task Scheduler friendly).
+3. Only new files are processed and converted into CSV (`data/csv`).
+4. A churn model is trained from labeled data (`ETL and ML Pipeline/e_commerce.csv`).
+5. Every new CSV in `data/csv` is scored, adding `PredictedChurn` + `ChurnProbability`.
+6. Prediction outputs are saved to `data/predictions` and upserted to MongoDB.
+7. If the same `CustomerID` appears again in a different uploaded file, that customer's MongoDB document is updated with the latest values.
 
 It also includes synthetic data generation and a live stream simulator.
 
@@ -15,31 +18,41 @@ It also includes synthetic data generation and a live stream simulator.
 pip install -r requirements.txt
 ```
 
-## 2) Folder watcher for new Excel files
+## 2) End-to-end watcher (ingest + churn prediction + MongoDB)
 
 Script: `ingestion_pipeline.py`
 
 Run once:
 
 ```bash
-python ingestion_pipeline.py --run-once
+python ingestion_pipeline.py --run-once \
+	--mongo-uri "mongodb://localhost:27017" \
+	--mongo-db ecommerce \
+	--mongo-collection churn_predictions
 ```
 
 Run continuously (poll every 60s):
 
 ```bash
-python ingestion_pipeline.py --poll-seconds 60
+python ingestion_pipeline.py --poll-seconds 60 \
+	--mongo-uri "mongodb://localhost:27017" \
+	--mongo-db ecommerce \
+	--mongo-collection churn_predictions
 ```
 
 Default folders:
 
 - Upload folder: `./data/uploads`
-- CSV output: `./data/csv`
+- Ingestion CSV output: `./data/csv`
+- Prediction CSV output: `./data/predictions`
+- Training data: `./ETL and ML Pipeline/e_commerce.csv`
 - State file: `./state/processed_files.json`
 
 What it writes:
 
-- Per-upload CSV: `data/csv/<excel_file_name>.csv`
+- Per-upload CSV: `data/csv/<file_name>.csv`
+- Per-file predictions: `data/predictions/<file_name>_predictions.csv`
+- MongoDB docs: one document per customer row with predicted churn flags.
 
 ## 3) Generate synthetic customers (10k-50k)
 
@@ -86,4 +99,9 @@ Windows Task Scheduler equivalent:
 - Action: `python ingestion_pipeline.py --run-once`
 - Start in: project folder.
 
-This avoids double-processing because processed file names are tracked in `state/processed_files.json`.
+This avoids double-processing while still supporting updates to the same filename, because file signatures (size + modified time) are tracked in `state/processed_files.json`.
+
+State keys used internally:
+
+- `processed_upload_signatures`
+- `processed_prediction_signatures`
