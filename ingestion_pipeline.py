@@ -19,7 +19,7 @@ def setup_logger(verbose: bool) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(
-        description="Watch uploads, create CSVs, run churn prediction, push results to MongoDB, and send at-risk customers to n8n webhook."
+        description="Watch uploads, push raw data to MongoDB, create CSVs, run churn prediction, push results to MongoDB, and send persona-based webhooks to n8n."
     )
     parser.add_argument("--input-dir", default="./data/uploads", help="Folder where users upload .xlsx or .csv files")
     parser.add_argument("--csv-dir", default="./data/csv", help="Folder to write ingestion-stage CSV files")
@@ -29,6 +29,7 @@ def main() -> None:
     parser.add_argument("--mongo-uri", default="", help="MongoDB connection URI")
     parser.add_argument("--mongo-db", default="ecommerce", help="MongoDB database name")
     parser.add_argument("--mongo-collection", default="churn_predictions", help="MongoDB collection for prediction documents")
+    parser.add_argument("--mongo-raw-collection", default="raw_data", help="MongoDB collection for raw uploaded data (JSON input for ETL + ML)")
     parser.add_argument("--n8n-webhook-url", default="", help="Webhook URL for sending at-risk customers as JSON")
     parser.add_argument("--webhook-timeout-seconds", type=int, default=15, help="Timeout for n8n webhook request")
     parser.add_argument("--poll-seconds", type=int, default=120, help="Polling interval in seconds")
@@ -62,6 +63,9 @@ def main() -> None:
             input_dir=input_dir,
             csv_dir=csv_dir,
             state=state,
+            mongo_uri=args.mongo_uri,
+            mongo_db=args.mongo_db,
+            mongo_raw_collection=args.mongo_raw_collection,
         )
 
         prediction_count = process_new_csv_predictions(

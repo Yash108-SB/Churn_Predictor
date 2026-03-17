@@ -1,0 +1,11 @@
+.venv/
+__pycache__/
+*.pyc
+.git
+.gitignore
+node_modules
+dashboard/node_modules
+dashboard/dist
+data/
+state/
+.ipynb_checkpoints/

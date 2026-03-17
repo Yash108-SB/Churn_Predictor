@@ -4,6 +4,7 @@ import { OverviewPage } from './components/OverviewPage';
 import { PersonasPage } from './components/PersonasPage';
 import { CustomersPage } from './components/CustomersPage';
 import { AtRiskPage } from './components/AtRiskPage';
+import { ChatBot } from './components/ChatBot';
 import './index.css';
 
 function App() {
@@ -25,6 +26,7 @@ function App() {
       <main className="main-content">
         {renderPage()}
       </main>
+      <ChatBot />
     </div>
   );
 }

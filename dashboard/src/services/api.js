@@ -1,8 +1,21 @@
-const API_BASE = 'http://localhost:3001/api';
+const API_BASE = import.meta.env.VITE_API_BASE || (window.location.port === '5173' ? 'http://localhost:3001/api' : `${window.location.origin}/api`);
 
 async function fetchJSON(endpoint) {
   const res = await fetch(`${API_BASE}${endpoint}`);
   if (!res.ok) throw new Error(`API error: ${res.status}`);
+  return res.json();
+}
+
+async function postJSON(endpoint, body) {
+  const res = await fetch(`${API_BASE}${endpoint}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  if (!res.ok) {
+    const errData = await res.json().catch(() => ({ error: `HTTP ${res.status}` }));
+    throw new Error(errData.error || `API error: ${res.status}`);
+  }
   return res.json();
 }
 
@@ -26,4 +39,6 @@ export const api = {
   getComplaintImpact: () => fetchJSON('/complaint-impact'),
   getCashbackChurn: () => fetchJSON('/cashback-churn'),
   getOrderHikeChurn: () => fetchJSON('/order-hike-churn'),
+  sendChatMessage: (message, history = []) => postJSON('/chat', { message, history }),
 };
+

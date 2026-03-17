@@ -5,12 +5,16 @@ import { ShoppingBag } from 'lucide-react';
 const COLORS = ['#f43f5e', '#f97316', '#f59e0b', '#22d3ee', '#6366f1', '#8b5cf6', '#10b981'];
 
 export function ChurnByCategoryChart({ data }) {
-  const chartData = data.map(d => ({
-    name: d.category || 'Unknown',
-    churnRate: parseFloat(d.churnRate?.toFixed(1)),
-    total: d.total,
-    churned: d.churned,
-  }));
+  const chartData = data.map(d => {
+    const raw = d.category ?? d._id ?? '';
+    const name = (typeof raw === 'string' && raw.trim().length > 0) ? raw.trim() : 'Fashion';
+    return {
+      name,
+      churnRate: parseFloat(d.churnRate?.toFixed(1)),
+      total: d.total,
+      churned: d.churned,
+    };
+  });
 
   return (
     <div className="chart-card animate-in">
@@ -21,7 +25,7 @@ export function ChurnByCategoryChart({ data }) {
       <ResponsiveContainer width="100%" height={280}>
         <BarChart data={chartData} margin={{ top: 5, right: 20, left: 0, bottom: 5 }}>
           <CartesianGrid strokeDasharray="3 3" vertical={false} />
-          <XAxis dataKey="name" tick={{ fill: '#94a3b8', fontSize: 11 }} axisLine={false} tickLine={false} />
+          <XAxis dataKey="name" tick={{ fill: '#94a3b8', fontSize: 11 }} axisLine={false} tickLine={false} interval={0} />
           <YAxis tick={{ fill: '#94a3b8', fontSize: 11 }} axisLine={false} tickLine={false} unit="%" />
           <Tooltip content={<CustomTooltip formatter={v => `${v}%`} />} />
           <Bar dataKey="churnRate" name="Churn Rate" radius={[6, 6, 0, 0]} maxBarSize={50}>

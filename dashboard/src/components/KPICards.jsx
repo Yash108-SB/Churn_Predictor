@@ -1,6 +1,8 @@
-import { Users, UserX, TrendingDown, Star, Clock, DollarSign, AlertTriangle, BarChart3 } from 'lucide-react';
+import { Users, UserX, TrendingDown, Star, Clock, DollarSign, AlertTriangle, BarChart3, ShieldAlert } from 'lucide-react';
 
 export function KPICards({ kpis }) {
+  const highRiskCount = kpis.highRiskCount ?? 0;
+
   const cards = [
     {
       label: 'Total Customers',
@@ -57,6 +59,13 @@ export function KPICards({ kpis }) {
       sub: 'Model confidence',
       color: 'amber',
       icon: <BarChart3 size={18} />,
+    },
+    {
+      label: 'High-Risk Customers',
+      value: highRiskCount.toLocaleString(),
+      sub: 'Churn probability ≥ 90%',
+      color: 'rose',
+      icon: <ShieldAlert size={18} />,
     },
   ];
 
