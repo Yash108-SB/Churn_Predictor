@@ -1,12 +1,8 @@
 {
   "processed_upload_signatures": {
-    "e_commerce.csv": "482448:1773471407708077600",
-    "sampled_data_no_churn_1.xlsx": "43988:1773479339235813600",
-    "sampled_data_no_churn_2.xlsx": "43995:1773517660587018400"
+    "e_commerce.csv": "482448:1773906429869111500"
   },
   "processed_prediction_signatures": {
-    "e_commerce.csv": "557556:1773539714683127300",
-    "sampled_data_no_churn_1.csv": "50209:1773539720083410100",
-    "sampled_data_no_churn_2.csv": "50462:1773539724829302100"
+    "e_commerce.csv": "557556:1774075094941207600"
   }
 }
