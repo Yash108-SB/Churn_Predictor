@@ -8,7 +8,11 @@ const API_ROOT =
   import.meta.env.VITE_API_BASE ||
   (isLocalDev ? LOCAL_API : (isVercelHost ? PROD_FALLBACK_API : window.location.origin));
 
-const API_BASE = `${API_ROOT.replace(/\/$/, '')}/api`;
+const API_ROOT_NORMALIZED = API_ROOT
+  .replace(/\/+$/, '')
+  .replace(/\/api$/i, '');
+
+const API_BASE = `${API_ROOT_NORMALIZED}/api`;
 
 async function fetchJSON(endpoint) {
   const res = await fetch(`${API_BASE}${endpoint}`);
