@@ -296,22 +296,36 @@ async def satisfaction_distribution() -> list[dict[str, Any]]:
 
 
 @app.get("/api/tenure-distribution")
-async def tenure_distribution() -> list[dict[str, Any]]:
+async def tenure_distribution():
     try:
         pipeline = [
             {
                 "$bucket": {
-                    "groupBy": "$Tenure",
+                    "groupBy": {
+                        "$toDouble": {
+                            "$ifNull": ["$Tenure", 0]
+                        }
+                    },
                     "boundaries": [0, 6, 12, 24, 36, 60, 120],
                     "default": "120+",
                     "output": {
                         "total": {"$sum": 1},
-                        "churned": {"$sum": {"$cond": [{"$eq": ["$PredictedChurn", 1]}, 1, 0]}},
+                        "churned": {
+                            "$sum": {
+                                "$cond": [
+                                    {"$eq": ["$PredictedChurn", 1]},
+                                    1,
+                                    0
+                                ]
+                            }
+                        },
                     },
                 }
             }
         ]
+
         rows = _run_aggregation(app, pipeline)
+
         return [
             {
                 "label": str(row.get("_id")),
@@ -321,8 +335,10 @@ async def tenure_distribution() -> list[dict[str, Any]]:
             }
             for row in rows
         ]
+
     except Exception as exc:
-        raise HTTPException(status_code=500, detail=f"Failed to load tenure-distribution: {exc}") from exc
+        print("TENURE ERROR:", exc)
+        raise HTTPException(status_code=500, detail=str(exc))
 
 
 @app.get("/api/complaint-impact")
