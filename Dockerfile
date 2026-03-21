@@ -14,6 +14,7 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 # Copy pipeline code
 COPY pipeline/ ./pipeline/
+COPY app.py .
 COPY ingestion_pipeline.py .
 COPY train_model.py .
 COPY stream_simulator.py .
