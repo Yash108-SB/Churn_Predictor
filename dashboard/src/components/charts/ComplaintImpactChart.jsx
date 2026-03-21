@@ -4,8 +4,8 @@ import { AlertTriangle } from 'lucide-react';
 
 export function ComplaintImpactChart({ data }) {
   const chartData = data.map(d => ({
-    name: d.complained,
-    churnRate: parseFloat(d.churnRate?.toFixed(1)),
+    name: d.complained ?? d.label ?? 'Unknown',
+    churnRate: Number((d.churnRate ?? 0).toFixed ? d.churnRate.toFixed(1) : Number(d.churnRate ?? 0).toFixed(1)),
     total: d.total,
     churned: d.churned,
   }));
