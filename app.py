@@ -232,6 +232,39 @@ async def complaint_impact() -> list[dict[str, Any]]:
         raise HTTPException(status_code=500, detail=f"Failed to load complaint-impact: {exc}") from exc
 
 
+@app.get("/api/cashback-churn")
+async def cashback_churn() -> list[dict[str, Any]]:
+    try:
+        pipeline = [
+            {
+                "$bucket": {
+                    "groupBy": "$CashbackAmount",
+                    "boundaries": [0, 50, 100, 150, 200, 250, 300, 400],
+                    "default": "400+",
+                    "output": {
+                        "total": {"$sum": 1},
+                        "churned": {"$sum": {"$cond": [{"$eq": ["$PredictedChurn", 1]}, 1, 0]}},
+                        "avgCashback": {"$avg": "$CashbackAmount"},
+                    },
+                }
+            }
+        ]
+        rows = _run_aggregation(app, pipeline)
+        return [
+            {
+                "label": str(row.get("_id")),
+                "total": int(row.get("total", 0)),
+                "churned": int(row.get("churned", 0)),
+                "retained": int(row.get("total", 0)) - int(row.get("churned", 0)),
+                "avgCashback": round(float(row.get("avgCashback", 0) or 0), 2),
+                "churnRate": _safe_rate(int(row.get("churned", 0)), int(row.get("total", 0))),
+            }
+            for row in rows
+        ]
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Failed to load cashback-churn: {exc}") from exc
+
+
 @app.get("/api/kpi-summary")
 async def kpi_summary() -> dict[str, Any]:
     try:
