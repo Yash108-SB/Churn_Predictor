@@ -1,7 +1,10 @@
 import argparse
 import logging
+import os
 import time
 from pathlib import Path
+
+from dotenv import load_dotenv
 
 from pipeline.ingestion_io import process_new_upload_files
 from pipeline.modeling import build_training_artifacts
@@ -34,22 +37,24 @@ def ensure_model_bundle(artifact_path: Path, training_data: Path) -> None:
 
 
 def main() -> None:
+    load_dotenv()
+
     parser = argparse.ArgumentParser(
         description="Watch uploads, push raw data to MongoDB, create CSVs, run churn prediction, push results to MongoDB, and send persona-based webhooks to n8n."
     )
-    parser.add_argument("--input-dir", default="./data/uploads", help="Folder where users upload .xlsx or .csv files")
-    parser.add_argument("--csv-dir", default="./data/csv", help="Folder to write ingestion-stage CSV files")
-    parser.add_argument("--predictions-dir", default="./data/predictions", help="Folder to write churn prediction CSV files")
-    parser.add_argument("--state-file", default="./state/processed_files.json", help="State file tracking already processed files")
-    parser.add_argument("--artifact-path", default="./artifacts/churn_model_bundle.pkl", help="Path to saved trained model bundle")
-    parser.add_argument("--training-data", default="./ETL and ML Pipeline/e_commerce.csv", help="Labeled training CSV used to auto-create model artifact when missing")
-    parser.add_argument("--mongo-uri", default="", help="MongoDB connection URI")
-    parser.add_argument("--mongo-db", default="ecommerce", help="MongoDB database name")
-    parser.add_argument("--mongo-collection", default="churn_predictions", help="MongoDB collection for prediction documents")
-    parser.add_argument("--mongo-raw-collection", default="raw_data", help="MongoDB collection for raw uploaded data (JSON input for ETL + ML)")
-    parser.add_argument("--n8n-webhook-url", default="", help="Webhook URL for sending at-risk customers as JSON")
-    parser.add_argument("--webhook-timeout-seconds", type=int, default=15, help="Timeout for n8n webhook request")
-    parser.add_argument("--poll-seconds", type=int, default=120, help="Polling interval in seconds")
+    parser.add_argument("--input-dir", default=os.getenv("INPUT_DIR", "./data/uploads"), help="Folder where users upload .xlsx or .csv files")
+    parser.add_argument("--csv-dir", default=os.getenv("CSV_DIR", "./data/csv"), help="Folder to write ingestion-stage CSV files")
+    parser.add_argument("--predictions-dir", default=os.getenv("PREDICTIONS_DIR", "./data/predictions"), help="Folder to write churn prediction CSV files")
+    parser.add_argument("--state-file", default=os.getenv("STATE_FILE", "./state/processed_files.json"), help="State file tracking already processed files")
+    parser.add_argument("--artifact-path", default=os.getenv("ARTIFACT_PATH", "./artifacts/churn_model_bundle.pkl"), help="Path to saved trained model bundle")
+    parser.add_argument("--training-data", default=os.getenv("TRAINING_DATA", "./ETL and ML Pipeline/e_commerce.csv"), help="Labeled training CSV used to auto-create model artifact when missing")
+    parser.add_argument("--mongo-uri", default=os.getenv("MONGO_URI", ""), help="MongoDB connection URI")
+    parser.add_argument("--mongo-db", default=os.getenv("MONGO_DB", "ecommerce"), help="MongoDB database name")
+    parser.add_argument("--mongo-collection", default=os.getenv("COLLECTION", "churn_predictions"), help="MongoDB collection for prediction documents")
+    parser.add_argument("--mongo-raw-collection", default=os.getenv("MONGO_RAW_COLLECTION", "raw_data"), help="MongoDB collection for raw uploaded data (JSON input for ETL + ML)")
+    parser.add_argument("--n8n-webhook-url", default=os.getenv("N8N_WEBHOOK_URL", ""), help="Webhook URL for sending at-risk customers as JSON")
+    parser.add_argument("--webhook-timeout-seconds", type=int, default=int(os.getenv("WEBHOOK_TIMEOUT_SECONDS", "15")), help="Timeout for n8n webhook request")
+    parser.add_argument("--poll-seconds", type=int, default=int(os.getenv("POLL_SECONDS", "120")), help="Polling interval in seconds")
     parser.add_argument("--run-once", action="store_true", help="Process available files once and exit")
     parser.add_argument("--verbose", action="store_true", help="Enable debug logging")
     args = parser.parse_args()
