@@ -4,7 +4,9 @@ import time
 from pathlib import Path
 
 from pipeline.ingestion_io import process_new_upload_files
+from pipeline.modeling import build_training_artifacts
 from pipeline.modeling import load_model_bundle
+from pipeline.modeling import save_model_bundle
 from pipeline.prediction_flow import process_new_csv_predictions
 from pipeline.state_store import load_state, save_state
 
@@ -17,6 +19,20 @@ def setup_logger(verbose: bool) -> None:
     )
 
 
+def ensure_model_bundle(artifact_path: Path, training_data: Path) -> None:
+    if artifact_path.exists():
+        return
+
+    logging.warning(
+        "Model artifact not found at %s. Training a new bundle from %s.",
+        artifact_path,
+        training_data,
+    )
+    bundle = build_training_artifacts(training_data)
+    save_model_bundle(bundle, artifact_path)
+    logging.info("Auto-trained model artifact created at %s", artifact_path)
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(
         description="Watch uploads, push raw data to MongoDB, create CSVs, run churn prediction, push results to MongoDB, and send persona-based webhooks to n8n."
@@ -26,6 +42,7 @@ def main() -> None:
     parser.add_argument("--predictions-dir", default="./data/predictions", help="Folder to write churn prediction CSV files")
     parser.add_argument("--state-file", default="./state/processed_files.json", help="State file tracking already processed files")
     parser.add_argument("--artifact-path", default="./artifacts/churn_model_bundle.pkl", help="Path to saved trained model bundle")
+    parser.add_argument("--training-data", default="./ETL and ML Pipeline/e_commerce.csv", help="Labeled training CSV used to auto-create model artifact when missing")
     parser.add_argument("--mongo-uri", default="", help="MongoDB connection URI")
     parser.add_argument("--mongo-db", default="ecommerce", help="MongoDB database name")
     parser.add_argument("--mongo-collection", default="churn_predictions", help="MongoDB collection for prediction documents")
@@ -44,6 +61,7 @@ def main() -> None:
     predictions_dir = Path(args.predictions_dir)
     state_file = Path(args.state_file)
     artifact_path = Path(args.artifact_path)
+    training_data = Path(args.training_data)
 
     input_dir.mkdir(parents=True, exist_ok=True)
     csv_dir.mkdir(parents=True, exist_ok=True)
@@ -53,6 +71,8 @@ def main() -> None:
     logging.info("CSV output folder: %s", csv_dir.resolve())
     logging.info("Prediction output folder: %s", predictions_dir.resolve())
     logging.info("Model artifact path: %s", artifact_path.resolve())
+
+    ensure_model_bundle(artifact_path=artifact_path, training_data=training_data)
 
     model_bundle = load_model_bundle(artifact_path)
 
