@@ -25,13 +25,4 @@ RUN mkdir -p data/uploads data/csv data/predictions artifacts state
 
 EXPOSE 8000
 
-# Default: run the ingestion pipeline in polling mode
-CMD ["python", "ingestion_pipeline.py", \
-     "--input-dir", "data/uploads", \
-     "--csv-dir", "data/csv", \
-     "--predictions-dir", "data/predictions", \
-     "--artifact-path", "artifacts/churn_model_bundle.pkl", \
-     "--mongo-uri", "mongodb://mongo:27017", \
-     "--mongo-db", "ecommerce", \
-     "--poll-seconds", "30", \
-     "--verbose"]
+CMD ["uvicorn", "app:app", "--host", "0.0.0.0", "--port", "10000"]
