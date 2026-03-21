@@ -1,12 +1,8 @@
 {
-  "processed_upload_files": [
-    "E Commerce Dataset.xlsx",
-    "e_commerce.csv",
-    "sampled_data_no_churn_1.xlsx",
-    "sampled_ecommerce_data_1.xlsx"
-  ],
-  "processed_prediction_files": [
-    "e_commerce.csv",
-    "sampled_data_no_churn_1.csv"
-  ]
+  "processed_upload_signatures": {
+    "e_commerce.csv": "482448:1773906429869111500"
+  },
+  "processed_prediction_signatures": {
+    "e_commerce.csv": "557556:1774075094941207600"
+  }
 }

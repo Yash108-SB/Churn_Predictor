@@ -1,0 +1,72 @@
+services:
+  # ── MongoDB ──
+  mongo:
+    image: mongo:7
+    container_name: churn-mongo
+    restart: unless-stopped
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongo_data:/data/db
+    networks:
+      - churn-network
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  # ── Dashboard (React Frontend + Express API) ──
+  dashboard:
+    build:
+      context: ./dashboard
+      dockerfile: Dockerfile
+    container_name: churn-dashboard
+    restart: unless-stopped
+    ports:
+      - "3001:3001"
+    environment:
+      - PORT=3001
+      - MONGO_URI=mongodb://mongo:27017
+      - DB_NAME=ecommerce
+      - COLLECTION=churn_predictions
+      - NVIDIA_NIM_API_KEY=${NVIDIA_NIM_API_KEY:-}
+      - NVIDIA_NIM_BASE_URL=${NVIDIA_NIM_BASE_URL:-https://integrate.api.nvidia.com/v1}
+      - NVIDIA_NIM_MODEL=${NVIDIA_NIM_MODEL:-meta/llama-3.1-70b-instruct}
+    depends_on:
+      mongo:
+        condition: service_healthy
+    networks:
+      - churn-network
+
+  # ── Python ML Pipeline ──
+  pipeline:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: churn-pipeline
+    restart: unless-stopped
+    environment:
+      - MONGO_URI=mongodb://mongo:27017
+      - MONGO_DB=ecommerce
+    volumes:
+      - ./data/uploads:/app/data/uploads
+      - ./artifacts:/app/artifacts
+      - pipeline_csv:/app/data/csv
+      - pipeline_pred:/app/data/predictions
+      - pipeline_state:/app/state
+    depends_on:
+      mongo:
+        condition: service_healthy
+    networks:
+      - churn-network
+
+volumes:
+  mongo_data:
+  pipeline_csv:
+  pipeline_pred:
+  pipeline_state:
+
+networks:
+  churn-network:
+    driver: bridge
