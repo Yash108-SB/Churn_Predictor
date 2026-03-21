@@ -265,6 +265,33 @@ async def cashback_churn() -> list[dict[str, Any]]:
         raise HTTPException(status_code=500, detail=f"Failed to load cashback-churn: {exc}") from exc
 
 
+@app.get("/api/probability-distribution")
+async def probability_distribution() -> list[dict[str, Any]]:
+    try:
+        pipeline = [
+            {
+                "$bucket": {
+                    "groupBy": "$ChurnProbability",
+                    "boundaries": [0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.01],
+                    "default": "other",
+                    "output": {
+                        "count": {"$sum": 1},
+                    },
+                }
+            }
+        ]
+        rows = _run_aggregation(app, pipeline)
+        return [
+            {
+                "label": str(row.get("_id")),
+                "count": int(row.get("count", 0)),
+            }
+            for row in rows
+        ]
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Failed to load probability-distribution: {exc}") from exc
+
+
 @app.get("/api/kpi-summary")
 async def kpi_summary() -> dict[str, Any]:
     try:

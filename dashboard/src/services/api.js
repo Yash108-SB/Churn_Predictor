@@ -1,7 +1,12 @@
+const LOCAL_API = 'http://localhost:3001';
+const PROD_FALLBACK_API = 'https://e-commerce-churn-1.onrender.com';
+const isLocalDev = window.location.port === '5173';
+const isVercelHost = window.location.hostname.includes('vercel.app');
+
 const API_ROOT =
   import.meta.env.VITE_API_URL ||
   import.meta.env.VITE_API_BASE ||
-  (window.location.port === '5173' ? 'http://localhost:3001' : window.location.origin);
+  (isLocalDev ? LOCAL_API : (isVercelHost ? PROD_FALLBACK_API : window.location.origin));
 
 const API_BASE = `${API_ROOT.replace(/\/$/, '')}/api`;
 
