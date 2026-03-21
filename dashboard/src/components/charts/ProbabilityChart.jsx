@@ -4,13 +4,14 @@ import { BarChart3 } from 'lucide-react';
 
 export function ProbabilityChart({ data }) {
   const chartData = data.map(d => {
-    const rangeStart = typeof d.range === 'number' ? d.range : d.range;
-    const label = typeof d.range === 'number'
-      ? `${(d.range * 100).toFixed(0)}%`
-      : d.range;
+    const bucket = d.range ?? d.label;
+    const rangeStart = typeof bucket === 'number' ? bucket : Number(bucket);
+    const label = typeof bucket === 'number'
+      ? `${(bucket * 100).toFixed(0)}%`
+      : String(bucket ?? 'Unknown');
     return {
       name: label,
-      count: d.count,
+      count: Number(d.count ?? 0),
       raw: rangeStart,
     };
   });
