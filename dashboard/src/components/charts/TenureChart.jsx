@@ -4,10 +4,10 @@ import { Clock } from 'lucide-react';
 
 export function TenureChart({ data }) {
   const chartData = data.map(d => ({
-    name: typeof d.range === 'number' ? `${d.range}+` : d.range,
-    churned: d.churned,
-    retained: d.retained,
-    total: d.total,
+    name: String(d.range ?? d.label ?? 'Unknown'),
+    churned: Number(d.churned ?? 0),
+    retained: Number(d.retained ?? 0),
+    total: Number(d.total ?? 0),
   }));
 
   return (
