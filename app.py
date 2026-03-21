@@ -1,9 +1,13 @@
 import os
+import json
+from urllib import error as urllib_error
+from urllib import request as urllib_request
 from contextlib import asynccontextmanager
 from typing import Any
 
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
+from pydantic import BaseModel, Field
 from pymongo import MongoClient
 
 
@@ -21,6 +25,19 @@ def _parse_cors_origins() -> list[str]:
 MONGO_URI = os.getenv("MONGO_URI", "mongodb://localhost:27017")
 DB_NAME = os.getenv("DB_NAME", os.getenv("MONGO_DB", "ecommerce"))
 COLLECTION_NAME = os.getenv("COLLECTION", os.getenv("MONGO_COLLECTION", "churn_predictions"))
+NVIDIA_NIM_API_KEY = os.getenv("NVIDIA_NIM_API_KEY", "")
+NVIDIA_NIM_BASE_URL = os.getenv("NVIDIA_NIM_BASE_URL", "https://integrate.api.nvidia.com/v1")
+NVIDIA_NIM_MODEL = os.getenv("NVIDIA_NIM_MODEL", "meta/llama-3.1-70b-instruct")
+
+
+class ChatMessage(BaseModel):
+    role: str
+    content: str
+
+
+class ChatRequest(BaseModel):
+    message: str
+    history: list[ChatMessage] = Field(default_factory=list)
 
 
 @asynccontextmanager
@@ -121,6 +138,116 @@ def _persona_switch_expression() -> dict[str, Any]:
             "default": "Steady Customer",
         }
     }
+
+
+def _business_context_summary(app_instance: FastAPI) -> dict[str, Any]:
+    coll = _collection(app_instance)
+    total_customers = int(coll.count_documents({}))
+    churned_customers = int(coll.count_documents({"PredictedChurn": 1}))
+    avg_rows = _run_aggregation(
+        app_instance,
+        [
+            {
+                "$group": {
+                    "_id": None,
+                    "avgSatisfaction": {"$avg": "$SatisfactionScore"},
+                    "avgChurnProbability": {"$avg": "$ChurnProbability"},
+                }
+            }
+        ],
+    )
+    persona_rows = _run_aggregation(
+        app_instance,
+        [
+            {"$addFields": {"persona": _persona_switch_expression()}},
+            {"$group": {"_id": "$persona", "count": {"$sum": 1}}},
+            {"$sort": {"count": -1}},
+            {"$limit": 3},
+        ],
+    )
+    avg_row = avg_rows[0] if avg_rows else {}
+    top_personas = [
+        {"name": str(row.get("_id") or "Unknown"), "count": int(row.get("count", 0))}
+        for row in persona_rows
+    ]
+    return {
+        "totalCustomers": total_customers,
+        "churnedCustomers": churned_customers,
+        "churnRate": _safe_rate(churned_customers, total_customers),
+        "avgSatisfaction": round(float(avg_row.get("avgSatisfaction", 0) or 0), 1),
+        "avgChurnProbability": round(float(avg_row.get("avgChurnProbability", 0) or 0), 3),
+        "topPersonas": top_personas,
+    }
+
+
+def _fallback_chat_reply(message: str, context: dict[str, Any]) -> str:
+    msg = message.lower()
+    persona_lines = "\n".join(
+        [f"- {p['name']}: {p['count']} customers" for p in context.get("topPersonas", [])]
+    )
+    if not persona_lines:
+        persona_lines = "- Persona data is currently unavailable"
+
+    if "churn" in msg or "rate" in msg or "risk" in msg:
+        return (
+            "Here is your current churn snapshot:\n"
+            f"- Total customers: {context['totalCustomers']:,}\n"
+            f"- Churned customers: {context['churnedCustomers']:,}\n"
+            f"- Churn rate: {context['churnRate']}%\n"
+            f"- Avg churn probability: {context['avgChurnProbability']}"
+        )
+
+    if "persona" in msg or "segment" in msg:
+        return (
+            "Top customer personas by size:\n"
+            f"{persona_lines}"
+        )
+
+    return (
+        "I can help with churn KPIs and personas. Quick snapshot:\n"
+        f"- Churn rate: {context['churnRate']}%\n"
+        f"- Avg satisfaction: {context['avgSatisfaction']}/5\n"
+        "Ask about churn risk factors, persona summary, or retention strategy for deeper insights."
+    )
+
+
+def _call_nim_chat(message: str, history: list[ChatMessage], context: dict[str, Any]) -> str:
+    if not NVIDIA_NIM_API_KEY:
+        raise ValueError("NVIDIA NIM API key not configured")
+
+    system_prompt = (
+        "You are ChurnGuard AI for an e-commerce analytics dashboard. "
+        "Answer with concise, data-driven recommendations using only provided business context. "
+        f"Business context: {json.dumps(context)}"
+    )
+    messages = [{"role": "system", "content": system_prompt}]
+    for h in history[-20:]:
+        messages.append({"role": h.role, "content": h.content})
+    messages.append({"role": "user", "content": message})
+
+    payload = json.dumps(
+        {
+            "model": NVIDIA_NIM_MODEL,
+            "messages": messages,
+            "temperature": 0.4,
+            "max_tokens": 700,
+            "top_p": 0.9,
+        }
+    ).encode("utf-8")
+
+    req = urllib_request.Request(
+        url=f"{NVIDIA_NIM_BASE_URL.rstrip('/')}/chat/completions",
+        data=payload,
+        method="POST",
+        headers={
+            "Content-Type": "application/json",
+            "Authorization": f"Bearer {NVIDIA_NIM_API_KEY}",
+        },
+    )
+    with urllib_request.urlopen(req, timeout=30) as response:
+        raw = response.read().decode("utf-8")
+        parsed = json.loads(raw)
+        return parsed.get("choices", [{}])[0].get("message", {}).get("content", "") or "I could not generate a response right now."
 
 
 @app.get("/")
@@ -580,6 +707,26 @@ async def kpis() -> dict[str, Any]:
         }
     except Exception as exc:
         raise HTTPException(status_code=500, detail=f"Failed to load kpis: {exc}") from exc
+
+
+@app.post("/api/chat")
+async def chat(payload: ChatRequest) -> dict[str, Any]:
+    message = (payload.message or "").strip()
+    if not message:
+        raise HTTPException(status_code=400, detail="Message is required")
+
+    try:
+        context = _business_context_summary(app)
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Failed to build chat context: {exc}") from exc
+
+    # If NIM is unavailable or fails, gracefully fall back to deterministic insights.
+    try:
+        reply = _call_nim_chat(message=message, history=payload.history, context=context)
+        return {"reply": reply, "source": "nim"}
+    except (ValueError, urllib_error.URLError, urllib_error.HTTPError, json.JSONDecodeError):
+        reply = _fallback_chat_reply(message=message, context=context)
+        return {"reply": reply, "source": "fallback"}
 
 
 if __name__ == "__main__":
