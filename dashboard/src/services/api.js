@@ -1,4 +1,9 @@
-const API_BASE = import.meta.env.VITE_API_BASE || (window.location.port === '5173' ? 'http://localhost:3001/api' : `${window.location.origin}/api`);
+const API_ROOT =
+  import.meta.env.VITE_API_URL ||
+  import.meta.env.VITE_API_BASE ||
+  (window.location.port === '5173' ? 'http://localhost:3001' : window.location.origin);
+
+const API_BASE = `${API_ROOT.replace(/\/$/, '')}/api`;
 
 async function fetchJSON(endpoint) {
   const res = await fetch(`${API_BASE}${endpoint}`);
