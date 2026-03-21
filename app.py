@@ -148,6 +148,34 @@ async def churn_by_category() -> list[dict[str, Any]]:
         raise HTTPException(status_code=500, detail=f"Failed to load churn-by-category: {exc}") from exc
 
 
+@app.get("/api/churn-by-city")
+async def churn_by_city() -> list[dict[str, Any]]:
+    try:
+        pipeline = [
+            {
+                "$group": {
+                    "_id": "$CityTier",
+                    "total": {"$sum": 1},
+                    "churned": {"$sum": {"$cond": [{"$eq": ["$PredictedChurn", 1]}, 1, 0]}},
+                }
+            },
+            {"$sort": {"_id": 1}},
+        ]
+        rows = _run_aggregation(app, pipeline)
+        return [
+            {
+                "label": str(row.get("_id") if row.get("_id") is not None else "Unknown"),
+                "total": int(row.get("total", 0)),
+                "churned": int(row.get("churned", 0)),
+                "retained": int(row.get("total", 0)) - int(row.get("churned", 0)),
+                "churnRate": _safe_rate(int(row.get("churned", 0)), int(row.get("total", 0))),
+            }
+            for row in rows
+        ]
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Failed to load churn-by-city: {exc}") from exc
+
+
 @app.get("/api/satisfaction-distribution")
 async def satisfaction_distribution() -> list[dict[str, Any]]:
     try:
@@ -307,6 +335,48 @@ async def kpi_summary() -> dict[str, Any]:
         }
     except Exception as exc:
         raise HTTPException(status_code=500, detail=f"Failed to load kpi-summary: {exc}") from exc
+
+
+@app.get("/api/kpis")
+async def kpis() -> dict[str, Any]:
+    """Backward-compatible KPI endpoint expected by the current React dashboard."""
+    try:
+        coll = _collection(app)
+        total_customers = coll.count_documents({})
+        churned_customers = coll.count_documents({"PredictedChurn": 1})
+        non_churned = total_customers - churned_customers
+        complainants = coll.count_documents({"Complain": 1})
+        high_risk_count = coll.count_documents({"ChurnProbability": {"$gte": 0.9}})
+
+        avg_pipeline = [
+            {
+                "$group": {
+                    "_id": None,
+                    "avgSatisfaction": {"$avg": "$SatisfactionScore"},
+                    "avgTenure": {"$avg": "$Tenure"},
+                    "avgCashback": {"$avg": "$CashbackAmount"},
+                    "avgChurnProbability": {"$avg": "$ChurnProbability"},
+                }
+            }
+        ]
+        avg_rows = _run_aggregation(app, avg_pipeline)
+        avg_row = avg_rows[0] if avg_rows else {}
+
+        return {
+            "totalCustomers": int(total_customers),
+            "churnedCustomers": int(churned_customers),
+            "nonChurned": int(non_churned),
+            "churnRate": _safe_rate(int(churned_customers), int(total_customers)),
+            "avgSatisfaction": round(float(avg_row.get("avgSatisfaction", 0) or 0), 1),
+            "avgTenure": round(float(avg_row.get("avgTenure", 0) or 0), 1),
+            "avgCashback": round(float(avg_row.get("avgCashback", 0) or 0), 1),
+            "complainants": int(complainants),
+            "complaintRate": _safe_rate(int(complainants), int(total_customers)),
+            "avgChurnProbability": round(float(avg_row.get("avgChurnProbability", 0) or 0), 3),
+            "highRiskCount": int(high_risk_count),
+        }
+    except Exception as exc:
+        raise HTTPException(status_code=500, detail=f"Failed to load kpis: {exc}") from exc
 
 
 if __name__ == "__main__":
