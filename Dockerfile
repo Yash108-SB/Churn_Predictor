@@ -18,7 +18,7 @@ COPY ingestion_pipeline.py .
 COPY train_model.py .
 COPY stream_simulator.py .
 COPY synthetic_seed.py .
-COPY "ETL and ML Pipeline/" "./ETL and ML Pipeline/"
+COPY ["ETL and ML Pipeline/", "./ETL and ML Pipeline/"]
 
 # Create required directories (artifacts will be mounted via docker-compose volume)
 RUN mkdir -p data/uploads data/csv data/predictions artifacts state
